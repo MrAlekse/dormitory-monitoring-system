@@ -12,7 +12,7 @@ export function SettingsView({ admin, onSaveProfile, onExportJSON, onImportJSON,
     <div className="gsap-page space-y-6">
       <header>
         <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-ink-900 dark:text-white">Account & System Backup</h1>
-        <p className="mt-1 text-sm text-ink-600 dark:text-slate-300">Update administrator credentials, export or import backups, or reset system data.</p>
+        <p className="mt-1 text-sm text-ink-600 dark:text-slate-300">Update CHRONOBYTE administrator credentials, export or import backups, or reset system data.</p>
       </header>
 
       <div className="grid lg:grid-cols-2 gap-5 items-start">
@@ -30,6 +30,10 @@ export function SettingsView({ admin, onSaveProfile, onExportJSON, onImportJSON,
               setNewPassword('');
             }}
           >
+            <div>
+              <label className="block text-xs font-semibold text-ink-600 dark:text-slate-300 mb-1">Assigned University (1 Admin per University)</label>
+              <input value={admin?.university || 'Not assigned'} disabled className="w-full px-3.5 py-2.5 rounded-xl bg-slate-100/80 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-sm text-ink-500 dark:text-slate-400 cursor-not-allowed" />
+            </div>
             <div>
               <label className="block text-xs font-semibold text-ink-600 dark:text-slate-300 mb-1">Display Name</label>
               <input value={name} onChange={(e) => setName(e.target.value)} required className="w-full px-3.5 py-2.5 rounded-xl bg-white/90 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 text-sm" />
@@ -58,7 +62,7 @@ export function SettingsView({ admin, onSaveProfile, onExportJSON, onImportJSON,
         <section className="glass-panel rounded-2xl p-6 space-y-5">
           <div>
             <h2 className="text-base font-bold text-ink-900 dark:text-white">Data Backup & Restore</h2>
-            <p className="mt-1 text-xs text-ink-600 dark:text-slate-400">Export your entire dormitory database as JSON or restore from a previous backup.</p>
+            <p className="mt-1 text-xs text-ink-600 dark:text-slate-400">Export your entire CHRONOBYTE database as JSON or restore from a previous backup.</p>
             <div className="mt-4 flex flex-wrap gap-2.5">
               <button type="button" onClick={onExportJSON} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-lagoon-500 hover:bg-lagoon-600 text-white transition">
                 <Icon name="download" className="w-4 h-4" /> Export JSON Backup

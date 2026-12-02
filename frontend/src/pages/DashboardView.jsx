@@ -1,8 +1,8 @@
 import React, { useMemo } from 'react';
 import { todayISO, peso } from '../utils/helpers';
-import { AnimatedNumber, StatusPill, BedBars } from '../components/UI';
+import { AnimatedNumber, StatusPill, BedBars, Avatar } from '../components/UI';
 
-export function DashboardView({ summary, rooms, pendingReservations, openMaintenance, onNavigate, onInspectRoom, onQuickApprove, onQuickReject }) {
+export function DashboardView({ university, summary, rooms, pendingReservations, openMaintenance, onNavigate, onInspectRoom, onQuickApprove, onQuickReject }) {
   const floors = useMemo(() => {
     const grouped = {};
     rooms.forEach((r) => {
@@ -25,8 +25,9 @@ export function DashboardView({ summary, rooms, pendingReservations, openMainten
     <div className="gsap-page space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
+          <div className="text-xs font-bold uppercase tracking-wider text-lagoon-600 dark:text-lagoon-400">{university || 'CHRONOBYTE'}</div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-ink-900 dark:text-white">Dashboard</h1>
-          <p className="mt-1 text-sm text-ink-600 dark:text-slate-300">Live dormitory overview for {todayISO()} — occupancy, collections, and action queues.</p>
+          <p className="mt-1 text-sm text-ink-600 dark:text-slate-300">Live CHRONOBYTE overview for {todayISO()} — occupancy, collections, and action queues.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => onNavigate('residents')} className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-lagoon-500 hover:bg-lagoon-600 text-white shadow-sm transition">
@@ -132,9 +133,12 @@ export function DashboardView({ summary, rooms, pendingReservations, openMainten
             <ul className="divide-y divide-slate-200/70 dark:divide-slate-800">
               {pendingReservations.slice(0, 5).map((r) => (
                 <li key={r.reservation_id} className="py-3 flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <div className="text-sm font-semibold text-ink-900 dark:text-white">{r.name}</div>
-                    <div className="text-xs text-ink-400">Room {r.room_number} · sent {r.request_date}</div>
+                  <div className="flex items-center gap-2.5">
+                    <Avatar src={r.avatar} name={r.name} size="sm" />
+                    <div>
+                      <div className="text-sm font-semibold text-ink-900 dark:text-white">{r.name}</div>
+                      <div className="text-xs text-ink-400">Room {r.room_number} · sent {r.request_date}</div>
+                    </div>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <button type="button" onClick={() => onQuickApprove(r)} className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-lagoon-500 hover:bg-lagoon-600 text-white transition">Approve</button>

@@ -1,7 +1,110 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
-import { peso } from '../utils/helpers';
+import { peso, getInitials, compressImageToDataUrl } from '../utils/helpers';
+import { AVATAR_PRESETS } from '../data/seedData';
 import Icon from './Icon';
+
+export const Avatar = ({ src, name, size = 'md', className = '' }) => {
+  const sizes = {
+    xs: 'w-7 h-7 text-[10px]',
+    sm: 'w-9 h-9 text-xs',
+    md: 'w-11 h-11 text-sm',
+    lg: 'w-16 h-16 text-lg',
+    xl: 'w-20 h-20 text-xl'
+  };
+  const dim = sizes[size] || sizes.md;
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt={name ? `${name} profile` : 'Profile picture'}
+        className={`${dim} rounded-full object-cover border-2 border-white/80 dark:border-slate-700 shadow-sm shrink-0 ${className}`}
+      />
+    );
+  }
+  return (
+    <span
+      aria-label={name || 'User avatar'}
+      className={`${dim} rounded-full bg-lagoon-500/15 text-lagoon-700 dark:text-lagoon-300 border border-lagoon-500/25 font-bold grid place-items-center shrink-0 select-none ${className}`}
+    >
+      {getInitials(name)}
+    </span>
+  );
+};
+
+export const AvatarPicker = ({ value, name, onChange, label = 'Profile picture (optional)' }) => {
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const handleFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setError('');
+    setBusy(true);
+    try {
+      const dataUrl = await compressImageToDataUrl(file);
+      onChange(dataUrl);
+    } catch (err) {
+      setError(err.message || 'Could not process image.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="p-3.5 rounded-2xl bg-slate-100/70 dark:bg-slate-900/50 border border-slate-200/80 dark:border-slate-700/70 space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-ink-700 dark:text-slate-300">{label}</span>
+        {value && (
+          <button
+            type="button"
+            onClick={() => onChange('')}
+            className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:underline"
+          >
+            Remove
+          </button>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3.5">
+        <Avatar src={value} name={name} size="lg" />
+        <div className="flex-1 min-w-[180px] space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-lagoon-500 hover:bg-lagoon-600 text-white cursor-pointer shadow-sm transition">
+              <Icon name="upload" className="w-3.5 h-3.5" />
+              {busy ? 'Processing...' : 'Upload Photo'}
+              <input type="file" accept="image/*" className="hidden" onChange={handleFile} disabled={busy} />
+            </label>
+            <span className="text-[11px] text-ink-400">or pick an avatar below</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {AVATAR_PRESETS.map((preset) => {
+              const selected = value === preset.src;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => onChange(preset.src)}
+                  title={`Use ${preset.label} avatar`}
+                  className={`rounded-full p-0.5 transition ${
+                    selected
+                      ? 'ring-2 ring-lagoon-500 scale-105'
+                      : 'opacity-80 hover:opacity-100 hover:scale-105'
+                  }`}
+                >
+                  <img src={preset.src} alt={preset.label} className="w-7 h-7 rounded-full object-cover" />
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {error && <p className="text-xs text-rose-600 dark:text-rose-400">{error}</p>}
+    </div>
+  );
+};
 
 export const AnimatedNumber = ({ value, format = (v) => Math.round(v).toLocaleString() }) => {
   const spanRef = useRef(null);
@@ -182,7 +285,7 @@ export const ReceiptModal = ({ receipt, onClose }) => {
               <Icon name="receipt" className="w-4 h-4" />
             </span>
             <div>
-              <h3 className="text-base font-bold text-ink-900 dark:text-white">Payment Receipt</h3>
+              <h3 className="text-base font-bold text-ink-900 dark:text-white">CHRONOBYTE Receipt</h3>
               <div className="text-xs text-ink-400 tabular-nums">Receipt #{String(receipt.payment_id).padStart(5, '0')}</div>
             </div>
           </div>

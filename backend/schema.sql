@@ -1,4 +1,4 @@
--- Dormitory Monitoring System — SQLite schema
+-- CHRONOBYTE — Dormitory Monitoring System (SQLite schema)
 -- The app runs this file automatically on first start and creates dormitory.db.
 
 PRAGMA foreign_keys = ON;
@@ -7,7 +7,8 @@ CREATE TABLE IF NOT EXISTS administrator (
     admin_id   INTEGER PRIMARY KEY AUTOINCREMENT,
     name       TEXT NOT NULL,
     username   TEXT NOT NULL UNIQUE,
-    password   TEXT NOT NULL              -- stored as a hash, never plain text
+    password   TEXT NOT NULL,             -- stored as a hash, never plain text
+    university TEXT NOT NULL UNIQUE       -- enforces 1 administrator per university
 );
 
 CREATE TABLE IF NOT EXISTS residents (
@@ -16,18 +17,22 @@ CREATE TABLE IF NOT EXISTS residents (
     contact           TEXT NOT NULL,
     address           TEXT,
     emergency_contact TEXT,
+    university        TEXT NOT NULL DEFAULT '',
+    avatar            TEXT,               -- base64 data URL or image path for easy identification
     username          TEXT UNIQUE,        -- filled in when a student registers
     password          TEXT                -- hash
 );
 
 CREATE TABLE IF NOT EXISTS rooms (
     room_id      INTEGER PRIMARY KEY AUTOINCREMENT,
-    room_number  TEXT NOT NULL UNIQUE,
+    university   TEXT NOT NULL DEFAULT '',
+    room_number  TEXT NOT NULL,
     capacity     INTEGER NOT NULL CHECK (capacity > 0),
     monthly_rate REAL NOT NULL CHECK (monthly_rate >= 0),
     details      TEXT,
     status       TEXT NOT NULL DEFAULT 'available'
-                 CHECK (status IN ('available', 'occupied', 'maintenance'))
+                 CHECK (status IN ('available', 'occupied', 'maintenance')),
+    UNIQUE (university, room_number)
 );
 
 CREATE TABLE IF NOT EXISTS room_assignments (

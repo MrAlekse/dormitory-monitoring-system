@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
 import { thisMonthISO, peso } from '../utils/helpers';
-import { StatusPill, BedBars } from '../components/UI';
+import { StatusPill, BedBars, Avatar, AvatarPicker } from '../components/UI';
 import PasswordInput from '../components/PasswordInput';
 
-export function StudentRoomsView({ rooms, hasRoom, hasPending, onRequest, onGoHome }) {
+export function StudentRoomsView({ rooms, university, hasRoom, hasPending, onRequest, onGoHome }) {
   return (
     <div className="gsap-page space-y-6">
       <header>
+        <div className="text-xs font-bold uppercase tracking-wider text-lagoon-600 dark:text-lagoon-400">{university || 'CHRONOBYTE'}</div>
         <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-ink-900 dark:text-white">Available Rooms</h1>
-        <p className="mt-1 text-sm text-ink-600 dark:text-slate-300">Explore open dormitory rooms and request a slot. Reservations are confirmed upon administrator approval.</p>
+        <p className="mt-1 text-sm text-ink-600 dark:text-slate-300">Explore open dormitory rooms at your university and request a slot. Reservations are confirmed upon administrator approval.</p>
       </header>
 
       {hasRoom && (
@@ -60,7 +61,7 @@ export function StudentRoomsView({ rooms, hasRoom, hasPending, onRequest, onGoHo
         {rooms.length === 0 && (
           <div className="sm:col-span-2 lg:col-span-3 glass-panel rounded-2xl p-10 text-center text-ink-400">
             <strong className="block text-ink-900 dark:text-white">Every room is full right now</strong>
-            Check back later or contact the dormitory office.
+            Check back later or contact your university’s CHRONOBYTE dormitory administrator.
           </div>
         )}
       </div>
@@ -76,10 +77,15 @@ export function StudentHomeView({ student, reservations, payments, maintenanceLi
 
   return (
     <div className="gsap-page space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-ink-900 dark:text-white">My Room & Requests</h1>
-          <p className="mt-1 text-sm text-ink-600 dark:text-slate-300">Signed in as {student.info}.</p>
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <Avatar src={student.avatar} name={student.name} size="lg" />
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-ink-900 dark:text-white">My Room & Requests</h1>
+            <p className="mt-0.5 text-sm text-ink-600 dark:text-slate-300">
+              {student.name}{student.university ? ` · ${student.university}` : ''}
+            </p>
+          </div>
         </div>
         <button type="button" onClick={onGoRooms} className="px-4 py-2 rounded-xl text-xs font-semibold glass-panel hover:border-lagoon-500/40 transition">Browse Available Rooms</button>
       </header>
@@ -200,6 +206,7 @@ export function StudentProfileView({ student, onSave }) {
     contact: student.contact || '',
     address: student.address || '',
     emergency_contact: student.emergency_contact || '',
+    avatar: student.avatar || '',
     currentPassword: '',
     newPassword: ''
   });
@@ -208,7 +215,7 @@ export function StudentProfileView({ student, onSave }) {
     <div className="gsap-page max-w-2xl mx-auto space-y-6">
       <header>
         <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-ink-900 dark:text-white">My Profile</h1>
-        <p className="mt-1 text-sm text-ink-600 dark:text-slate-300">Keep your contact details, emergency contact, and password up to date.</p>
+        <p className="mt-1 text-sm text-ink-600 dark:text-slate-300">Update your profile picture, contact details, emergency contact, and password.</p>
       </header>
 
       <section className="glass-panel rounded-2xl p-6">
@@ -220,6 +227,18 @@ export function StudentProfileView({ student, onSave }) {
             setForm((f) => ({ ...f, currentPassword: '', newPassword: '' }));
           }}
         >
+          <AvatarPicker
+            value={form.avatar}
+            name={form.name || student.name}
+            onChange={(avatar) => setForm((f) => ({ ...f, avatar }))}
+            label="Profile Picture"
+          />
+
+          <div>
+            <label className="block text-xs font-semibold text-ink-600 dark:text-slate-300 mb-1">University</label>
+            <input value={student.university || 'Not specified'} disabled className="w-full px-3.5 py-2.5 rounded-xl bg-slate-100/80 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-sm text-ink-500 dark:text-slate-400 cursor-not-allowed" />
+          </div>
+
           <div>
             <label className="block text-xs font-semibold text-ink-600 dark:text-slate-300 mb-1">Full name *</label>
             <input value={form.name} onChange={set('name')} required className="w-full px-3.5 py-2.5 rounded-xl bg-white/90 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 text-sm" />

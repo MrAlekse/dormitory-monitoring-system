@@ -2,10 +2,10 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { STORAGE_KEY, todayISO, thisMonthISO, nowText, peso, roomFloor } from './utils/helpers';
-import { createInitialData, loadInitialState } from './data/seedData';
+import { UNIVERSITIES, buildStarterRoomsForUniversity, createInitialData, loadInitialState } from './data/seedData';
 import Icon from './components/Icon';
 import ParticleBackground from './components/ParticleBackground';
-import { ConfirmModal, RoomDetailModal, ReceiptModal, ToastBanner } from './components/UI';
+import { Avatar, ConfirmModal, RoomDetailModal, ReceiptModal, ToastBanner } from './components/UI';
 import { LoginCard, RegisterCard } from './components/AuthViews';
 import { DashboardView } from './pages/DashboardView';
 import { ResidentsView } from './pages/ResidentsView';
@@ -25,6 +25,7 @@ export default function App() {
   const [session, setSession] = useState({ role: null, uid: null });
   const [view, setView] = useState('login');
   const [authRole, setAuthRole] = useState('admin');
+  const [registerRole, setRegisterRole] = useState('student');
   const [darkMode, setDarkMode] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [toast, setToast] = useState(null);
@@ -84,11 +85,68 @@ export default function App() {
     toastTimer.current = setTimeout(() => setToast(null), 4200);
   }, []);
 
+  // Active university scoping based on signed-in account
+  const activeUniversity = useMemo(() => {
+    if (session.role === 'admin') {
+      return db.admins.find((a) => a.admin_id === session.uid)?.university || '';
+    }
+    if (session.role === 'student') {
+      return db.residents.find((r) => r.resident_id === session.uid)?.university || '';
+    }
+    return '';
+  }, [session, db.admins, db.residents]);
+
+  const takenAdminUniversities = useMemo(
+    () => db.admins.map((a) => a.university).filter(Boolean),
+    [db.admins]
+  );
+
+  // Scoped datasets for the active university
+  const scopedRooms = useMemo(
+    () => (activeUniversity ? db.rooms.filter((r) => r.university === activeUniversity) : db.rooms),
+    [db.rooms, activeUniversity]
+  );
+
+  const scopedResidents = useMemo(
+    () => (activeUniversity ? db.residents.filter((r) => r.university === activeUniversity) : db.residents),
+    [db.residents, activeUniversity]
+  );
+
+  const scopedResidentIds = useMemo(
+    () => new Set(scopedResidents.map((r) => r.resident_id)),
+    [scopedResidents]
+  );
+
+  const scopedAssignments = useMemo(
+    () => db.assignments.filter((a) => scopedResidentIds.has(a.resident_id)),
+    [db.assignments, scopedResidentIds]
+  );
+
+  const scopedPayments = useMemo(
+    () => db.payments.filter((p) => scopedResidentIds.has(p.resident_id)),
+    [db.payments, scopedResidentIds]
+  );
+
+  const scopedVisitors = useMemo(
+    () => db.visitors.filter((v) => scopedResidentIds.has(v.resident_id)),
+    [db.visitors, scopedResidentIds]
+  );
+
+  const scopedMaintenance = useMemo(
+    () => db.maintenance.filter((m) => scopedResidentIds.has(m.resident_id)),
+    [db.maintenance, scopedResidentIds]
+  );
+
+  const scopedReservations = useMemo(
+    () => db.reservations.filter((r) => scopedResidentIds.has(r.resident_id)),
+    [db.reservations, scopedResidentIds]
+  );
+
   // Derived Relational Data
   const activeAssignments = useMemo(() => db.assignments.filter((a) => !a.date_vacated), [db.assignments]);
 
   const roomsEnriched = useMemo(() => {
-    return [...db.rooms]
+    return [...scopedRooms]
       .sort((a, b) => String(a.room_number).localeCompare(String(b.room_number), undefined, { numeric: true }))
       .map((r) => {
         const roomActive = activeAssignments.filter((a) => a.room_id === r.room_id);
@@ -107,10 +165,10 @@ export default function App() {
           floor: roomFloor(r.room_number)
         };
       });
-  }, [db.rooms, activeAssignments, db.residents]);
+  }, [scopedRooms, activeAssignments, db.residents]);
 
   const residentsEnriched = useMemo(() => {
-    return [...db.residents]
+    return [...scopedResidents]
       .sort((a, b) => a.name.localeCompare(b.name))
       .map((res) => {
         const active = activeAssignments.find((a) => a.resident_id === res.resident_id);
@@ -122,7 +180,7 @@ export default function App() {
           monthly_rate: room ? room.monthly_rate : 0
         };
       });
-  }, [db.residents, activeAssignments, roomsEnriched]);
+  }, [scopedResidents, activeAssignments, roomsEnriched]);
 
   const currentUser = useMemo(() => {
     if (session.role === 'admin') {
@@ -138,27 +196,27 @@ export default function App() {
 
   const summary = useMemo(() => {
     const curMonth = thisMonthISO();
-    const collected = db.payments
+    const collected = scopedPayments
       .filter((p) => p.month_covered === curMonth)
       .reduce((acc, p) => acc + Number(p.amount || 0), 0);
     const totalBeds = roomsEnriched.reduce((acc, r) => acc + (r.status === 'maintenance' ? 0 : r.capacity), 0);
     const occupiedBeds = roomsEnriched.reduce((acc, r) => acc + r.occupants, 0);
     return {
-      residents: db.residents.length,
+      residents: scopedResidents.length,
       rooms: roomsEnriched.length,
       occupied: roomsEnriched.filter((r) => r.status === 'occupied').length,
       available: roomsEnriched.filter((r) => r.status === 'available').length,
       maintenance_rooms: roomsEnriched.filter((r) => r.status === 'maintenance').length,
-      payments: db.payments.length,
+      payments: scopedPayments.length,
       collected,
-      pending_maintenance: db.maintenance.filter((m) => m.status !== 'completed').length,
-      pending_reservations: db.reservations.filter((r) => r.status === 'pending').length,
-      visitors_inside: db.visitors.filter((v) => !v.exit_time).length,
+      pending_maintenance: scopedMaintenance.filter((m) => m.status !== 'completed').length,
+      pending_reservations: scopedReservations.filter((r) => r.status === 'pending').length,
+      visitors_inside: scopedVisitors.filter((v) => !v.exit_time).length,
       totalBeds,
       occupiedBeds,
       occupancyPct: totalBeds > 0 ? Math.round((occupiedBeds / totalBeds) * 100) : 0
     };
-  }, [db, roomsEnriched]);
+  }, [scopedResidents, scopedPayments, scopedMaintenance, scopedReservations, scopedVisitors, roomsEnriched]);
 
   const withSyncedRooms = (state) => {
     const active = state.assignments.filter((a) => !a.date_vacated);
@@ -191,34 +249,66 @@ export default function App() {
     }
   };
 
-  const handleRegister = ({ name, contact, address, emergency_contact, username, password, confirmPassword }) => {
+  const handleRegister = ({ role = 'student', university, name, contact, address, emergency_contact, avatar, username, password, confirmPassword }) => {
+    const cleanUni = String(university || '').trim();
     const cleanName = name.trim();
-    const cleanContact = contact.trim();
     const cleanUser = username.trim().toLowerCase();
-    if (!cleanName || !cleanContact) return notify('Full name and contact number are required.', 'error');
+
+    if (!cleanUni) return notify('Please choose a university.', 'error');
+    if (!cleanName) return notify('Full name is required.', 'error');
     if (cleanUser.length < 3 || !/^[a-z0-9]+$/i.test(cleanUser)) {
       return notify('Username needs at least 3 letters or numbers, with no spaces.', 'error');
     }
     if (password.length < 6) return notify('Password needs at least 6 characters.', 'error');
     if (password !== confirmPassword) return notify('Passwords do not match.', 'error');
+
     const taken = db.residents.some((r) => r.username && r.username.toLowerCase() === cleanUser) ||
       db.admins.some((a) => a.username.toLowerCase() === cleanUser);
     if (taken) return notify('That username is already taken.', 'error');
+
+    if (role === 'admin') {
+      if (db.admins.some((a) => a.university === cleanUni)) {
+        return notify(`${cleanUni} already has a registered administrator. Each university can only have one admin.`, 'error');
+      }
+      const nextAdminId = Math.max(0, ...db.admins.map((a) => a.admin_id)) + 1;
+      const newAdmin = {
+        admin_id: nextAdminId,
+        name: cleanName,
+        username: cleanUser,
+        password,
+        university: cleanUni
+      };
+      setDb((prev) => {
+        const hasRooms = prev.rooms.some((r) => r.university === cleanUni);
+        const startRoomId = Math.max(0, ...prev.rooms.map((r) => r.room_id)) + 1;
+        const nextRooms = hasRooms ? prev.rooms : [...prev.rooms, ...buildStarterRoomsForUniversity(cleanUni, startRoomId)];
+        return { ...prev, admins: [...prev.admins, newAdmin], rooms: nextRooms };
+      });
+      setSession({ role: 'admin', uid: nextAdminId });
+      setView('dashboard');
+      notify(`Administrator account created for ${cleanUni}!`);
+      return;
+    }
+
+    const cleanContact = String(contact || '').trim();
+    if (!cleanContact) return notify('Contact number is required.', 'error');
 
     const nextId = Math.max(0, ...db.residents.map((r) => r.resident_id)) + 1;
     const newRes = {
       resident_id: nextId,
       name: cleanName,
       contact: cleanContact,
-      address: address.trim(),
-      emergency_contact: emergency_contact.trim(),
+      address: String(address || '').trim(),
+      emergency_contact: String(emergency_contact || '').trim(),
+      university: cleanUni,
+      avatar: avatar || '',
       username: cleanUser,
       password
     };
     setDb((prev) => ({ ...prev, residents: [...prev.residents, newRes] }));
     setSession({ role: 'student', uid: nextId });
     setView('student_rooms');
-    notify('Account created! Pick an available room to send a reservation request.');
+    notify(`Account created for ${cleanUni}! Pick an available room to send a reservation request.`);
   };
 
   const handleLogout = () => {
@@ -233,6 +323,9 @@ export default function App() {
     const cleanName = name.trim();
     const cleanUser = username.trim().toLowerCase();
     if (!cleanName || cleanUser.length < 3) return notify('Name and valid username (min 3 chars) are required.', 'error');
+    const takenByOther = db.admins.some((a) => a.admin_id !== admin.admin_id && a.username.toLowerCase() === cleanUser) ||
+      db.residents.some((r) => r.username && r.username.toLowerCase() === cleanUser);
+    if (takenByOther) return notify('That username is already taken.', 'error');
     if (newPassword) {
       if (currentPassword !== admin.password) return notify('Current password is incorrect.', 'error');
       if (newPassword.length < 6) return notify('New password must be at least 6 characters.', 'error');
@@ -248,7 +341,7 @@ export default function App() {
     notify(newPassword ? 'Administrator profile and password updated.' : 'Administrator profile updated.');
   };
 
-  const updateStudentProfile = ({ name, contact, address, emergency_contact, currentPassword, newPassword }) => {
+  const updateStudentProfile = ({ name, contact, address, emergency_contact, avatar, currentPassword, newPassword }) => {
     const student = db.residents.find((r) => r.resident_id === session.uid);
     if (!student) return;
     if (!name.trim() || !contact.trim()) return notify('Full name and contact number are required.', 'error');
@@ -260,7 +353,15 @@ export default function App() {
       ...prev,
       residents: prev.residents.map((r) =>
         r.resident_id === student.resident_id
-          ? { ...r, name: name.trim(), contact: contact.trim(), address: address.trim(), emergency_contact: emergency_contact.trim(), password: newPassword || r.password }
+          ? {
+              ...r,
+              name: name.trim(),
+              contact: contact.trim(),
+              address: address.trim(),
+              emergency_contact: emergency_contact.trim(),
+              avatar: avatar ?? r.avatar ?? '',
+              password: newPassword || r.password
+            }
           : r
       )
     }));
@@ -268,7 +369,7 @@ export default function App() {
   };
 
   // ------------------------------------------------------------------
-  // Core Dormitory Business Actions
+  // Core CHRONOBYTE Business Actions
   // ------------------------------------------------------------------
   const saveResident = (data, editId = null) => {
     const name = data.name.trim();
@@ -280,7 +381,14 @@ export default function App() {
           ...prev,
           residents: prev.residents.map((r) =>
             r.resident_id === editId
-              ? { ...r, name, contact, address: data.address.trim(), emergency_contact: data.emergency_contact.trim() }
+              ? {
+                  ...r,
+                  name,
+                  contact,
+                  address: data.address.trim(),
+                  emergency_contact: data.emergency_contact.trim(),
+                  avatar: data.avatar ?? r.avatar ?? ''
+                }
               : r
           )
         };
@@ -289,10 +397,15 @@ export default function App() {
       return {
         ...prev,
         residents: [...prev.residents, {
-          resident_id: nextId, name, contact,
+          resident_id: nextId,
+          name,
+          contact,
           address: data.address.trim(),
           emergency_contact: data.emergency_contact.trim(),
-          username: null, password: null
+          university: activeUniversity,
+          avatar: data.avatar || '',
+          username: null,
+          password: null
         }]
       };
     });
@@ -329,8 +442,8 @@ export default function App() {
     if (!room_number) return notify('Room number is required.', 'error');
     if (isNaN(capacity) || capacity < 1) return notify('Capacity must be at least 1.', 'error');
     if (isNaN(monthly_rate) || monthly_rate < 0) return notify('Monthly rate cannot be negative.', 'error');
-    const dup = db.rooms.some((r) => r.room_number.toLowerCase() === room_number.toLowerCase() && r.room_id !== editId);
-    if (dup) return notify(`Room ${room_number} already exists.`, 'error');
+    const dup = scopedRooms.some((r) => r.room_number.toLowerCase() === room_number.toLowerCase() && r.room_id !== editId);
+    if (dup) return notify(`Room ${room_number} already exists for your university.`, 'error');
 
     const existing = editId ? roomsEnriched.find((r) => r.room_id === editId) : null;
     if (existing && capacity < existing.occupants) {
@@ -341,7 +454,7 @@ export default function App() {
       ...prev,
       rooms: editId
         ? prev.rooms.map((r) => r.room_id === editId ? { ...r, room_number, capacity, monthly_rate, details: data.details.trim(), status } : r)
-        : [...prev.rooms, { room_id: Math.max(0, ...prev.rooms.map((r) => r.room_id)) + 1, room_number, capacity, monthly_rate, details: data.details.trim(), status }]
+        : [...prev.rooms, { room_id: Math.max(0, ...prev.rooms.map((r) => r.room_id)) + 1, university: activeUniversity, room_number, capacity, monthly_rate, details: data.details.trim(), status }]
     }));
     setEditingRoomId(null);
     notify(editId ? `Room ${room_number} was updated.` : `Room ${room_number} was added.`);
@@ -555,7 +668,7 @@ export default function App() {
     if (!room.isAvailable) return notify(`Room ${room.room_number} is no longer available.`, 'error');
     setModal({
       title: `Request Room ${room.room_number}?`,
-      message: `Submit a reservation request for Room ${room.room_number} (${peso(room.monthly_rate)}/month)? It remains pending until approved by the dormitory administrator.`,
+      message: `Submit a reservation request for Room ${room.room_number} (${peso(room.monthly_rate)}/month)? It remains pending until approved by your university’s CHRONOBYTE administrator.`,
       confirmLabel: 'Send request',
       onConfirm: () => {
         setDb((prev) => ({
@@ -595,10 +708,10 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `dormsystem-backup-${todayISO()}.json`;
+    a.download = `chronobyte-backup-${todayISO()}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    notify('Exported full system backup (JSON).');
+    notify('Exported full CHRONOBYTE backup (JSON).');
   };
 
   const importJSON = (file) => {
@@ -621,15 +734,15 @@ export default function App() {
 
   const resetAllData = () => {
     setModal({
-      title: 'Reset system data?',
-      message: 'This clears all residents, assignments, payments, visitors, maintenance tickets, and reservations, keeping only the default rooms and administrator account.',
+      title: 'Reset CHRONOBYTE data?',
+      message: 'This clears all residents, assignments, payments, visitors, maintenance tickets, and reservations, keeping only the default starter rooms and default administrator account.',
       confirmLabel: 'Reset system',
       danger: true,
       onConfirm: () => {
         setDb(createInitialData());
         setSession({ role: null, uid: null });
         setView('login');
-        notify('System reset to fresh initial state.');
+        notify('CHRONOBYTE reset to fresh initial state.');
       }
     });
   };
@@ -650,7 +763,7 @@ export default function App() {
   const AmbientOrbs = <ParticleBackground darkMode={darkMode} />;
 
   // ------------------------------------------------------------------
-  // Auth Screens (Clean Login & Student Registration)
+  // Auth Screens (Clean Login & Student/Admin Registration)
   // ------------------------------------------------------------------
   if (!session.role || view === 'login' || view === 'register') {
     return (
@@ -668,13 +781,19 @@ export default function App() {
           </button>
         </div>
         {view === 'register' ? (
-          <RegisterCard onRegister={handleRegister} onGoLogin={() => { setAuthRole('student'); setView('login'); }} />
+          <RegisterCard
+            initialRole={registerRole}
+            universities={UNIVERSITIES}
+            takenAdminUniversities={takenAdminUniversities}
+            onRegister={handleRegister}
+            onGoLogin={(r) => { setAuthRole(r || 'student'); setView('login'); }}
+          />
         ) : (
           <LoginCard
             role={authRole}
             setRole={setAuthRole}
             onLogin={handleLogin}
-            onGoRegister={() => setView('register')}
+            onGoRegister={(r) => { setRegisterRole(r || 'student'); setView('register'); }}
           />
         )}
       </div>
@@ -699,8 +818,8 @@ export default function App() {
                 <Icon name="building" className="w-5 h-5" />
               </span>
               <div>
-                <div className="font-bold text-sm leading-tight text-ink-900 dark:text-white">Dormitory</div>
-                <div className="text-[11px] text-ink-400">Student Portal</div>
+                <div className="font-extrabold text-sm tracking-wide leading-tight text-ink-900 dark:text-white">CHRONOBYTE</div>
+                <div className="text-[11px] text-ink-400 truncate max-w-[200px]">{currentUser.university || 'Student Portal'}</div>
               </div>
             </div>
 
@@ -728,6 +847,17 @@ export default function App() {
             <div className="flex items-center gap-2">
               <button
                 type="button"
+                onClick={() => setView('student_profile')}
+                className="flex items-center gap-2 pr-2 pl-1 py-1 rounded-full bg-white/60 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 hover:border-lagoon-500/40 transition"
+                title="Edit my profile"
+              >
+                <Avatar src={currentUser.avatar} name={currentUser.name} size="xs" />
+                <span className="text-xs font-semibold text-ink-800 dark:text-slate-200 max-w-[110px] truncate hidden sm:inline">
+                  {currentUser.name}
+                </span>
+              </button>
+              <button
+                type="button"
                 onClick={() => setDarkMode((d) => !d)}
                 className="p-2 rounded-xl border border-slate-200/70 dark:border-slate-700/70 text-ink-600 dark:text-slate-300 hover:text-lagoon-500 transition"
                 aria-label="Toggle theme"
@@ -749,6 +879,7 @@ export default function App() {
           {view === 'student_rooms' && (
             <StudentRoomsView
               rooms={roomsEnriched.filter((r) => r.isAvailable)}
+              university={currentUser.university}
               hasRoom={Boolean(currentUser.room_id)}
               hasPending={db.reservations.some((r) => r.resident_id === currentUser.resident_id && r.status === 'pending')}
               onRequest={studentRequestRoom}
@@ -839,14 +970,14 @@ export default function App() {
       <aside className={`fixed lg:sticky top-0 left-0 z-50 lg:z-20 h-screen w-64 shrink-0 glass-strong border-r border-slate-200/70 dark:border-slate-800/80 flex flex-col p-4 transition-transform duration-300 no-print ${
         mobileNavOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
       }`}>
-        <div className="flex items-center justify-between px-2 pb-5">
-          <button type="button" onClick={() => navigate('dashboard')} className="flex items-center gap-2.5 text-left group">
-            <span className="w-9 h-9 rounded-xl bg-lagoon-500 text-white grid place-items-center shadow-md shadow-lagoon-500/25 group-hover:scale-105 transition-transform">
+        <div className="flex items-center justify-between px-2 pb-4">
+          <button type="button" onClick={() => navigate('dashboard')} className="flex items-center gap-2.5 text-left group min-w-0">
+            <span className="w-9 h-9 rounded-xl bg-lagoon-500 text-white grid place-items-center shadow-md shadow-lagoon-500/25 group-hover:scale-105 transition-transform shrink-0">
               <Icon name="building" className="w-5 h-5" />
             </span>
-            <span>
-              <strong className="block text-sm font-bold text-ink-900 dark:text-white leading-tight">Dormitory</strong>
-              <small className="text-[11px] text-ink-400">Monitoring System</small>
+            <span className="min-w-0">
+              <strong className="block text-sm font-extrabold tracking-wide text-ink-900 dark:text-white leading-tight">CHRONOBYTE</strong>
+              <small className="block text-[11px] text-ink-400 truncate">{currentUser?.university || 'Dormitory Monitoring'}</small>
             </span>
           </button>
           <button type="button" onClick={() => setMobileNavOpen(false)} className="lg:hidden p-1.5 rounded-lg text-ink-600 dark:text-slate-300" aria-label="Close menu">
@@ -919,7 +1050,7 @@ export default function App() {
           <button type="button" onClick={() => setMobileNavOpen(true)} className="p-2 rounded-xl border border-slate-200/70 dark:border-slate-700" aria-label="Open menu">
             <Icon name="menu" className="w-5 h-5" />
           </button>
-          <span className="font-bold text-sm text-ink-900 dark:text-white">Dormitory Monitoring System</span>
+          <span className="font-extrabold tracking-wide text-sm text-ink-900 dark:text-white">CHRONOBYTE</span>
           <button type="button" onClick={() => setDarkMode((d) => !d)} className="p-2 rounded-xl border border-slate-200/70 dark:border-slate-700" aria-label="Toggle theme">
             <Icon name={darkMode ? 'sun' : 'moon'} className="w-4 h-4" />
           </button>
@@ -928,16 +1059,21 @@ export default function App() {
         <main ref={mainRef} className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
           {view === 'dashboard' && (
             <DashboardView
+              university={currentUser?.university}
               summary={summary}
               rooms={roomsEnriched}
-              pendingReservations={db.reservations
+              pendingReservations={scopedReservations
                 .filter((r) => r.status === 'pending')
-                .map((r) => ({
-                  ...r,
-                  name: db.residents.find((res) => res.resident_id === r.resident_id)?.name || 'Unknown',
-                  room_number: db.rooms.find((rm) => rm.room_id === r.room_id)?.room_number || '?'
-                }))}
-              openMaintenance={db.maintenance
+                .map((r) => {
+                  const res = scopedResidents.find((x) => x.resident_id === r.resident_id);
+                  return {
+                    ...r,
+                    name: res?.name || 'Unknown',
+                    avatar: res?.avatar || '',
+                    room_number: scopedRooms.find((rm) => rm.room_id === r.room_id)?.room_number || '?'
+                  };
+                })}
+              openMaintenance={scopedMaintenance
                 .filter((m) => m.status !== 'completed')
                 .map((m) => {
                   const res = residentsEnriched.find((x) => x.resident_id === m.resident_id);
@@ -963,9 +1099,9 @@ export default function App() {
               onSave={saveResident}
               onDelete={deleteResident}
               onExport={() => exportCSV(
-                `residents-${todayISO()}.csv`,
-                ['ID', 'Name', 'Contact', 'Address', 'Emergency Contact', 'Room', 'Account'],
-                residentsEnriched.map((r) => [r.resident_id, r.name, r.contact, r.address, r.emergency_contact, r.room_number || 'None', r.username ? 'Student' : 'Manual'])
+                `chronobyte-residents-${todayISO()}.csv`,
+                ['ID', 'Name', 'University', 'Contact', 'Address', 'Emergency Contact', 'Room', 'Account'],
+                residentsEnriched.map((r) => [r.resident_id, r.name, r.university || '', r.contact, r.address, r.emergency_contact, r.room_number || 'None', r.username ? 'Student' : 'Manual'])
               )}
             />
           )}
@@ -985,10 +1121,10 @@ export default function App() {
 
           {view === 'assignments' && (
             <AssignmentsView
-              assignments={db.assignments.map((a) => ({
+              assignments={scopedAssignments.map((a) => ({
                 ...a,
-                name: db.residents.find((r) => r.resident_id === a.resident_id)?.name || 'Unknown',
-                room_number: db.rooms.find((r) => r.room_id === a.room_id)?.room_number || '?'
+                name: scopedResidents.find((r) => r.resident_id === a.resident_id)?.name || 'Unknown',
+                room_number: scopedRooms.find((r) => r.room_id === a.room_id)?.room_number || '?'
               })).sort((a, b) => (Boolean(a.date_vacated) - Boolean(b.date_vacated)) || b.date_assigned.localeCompare(a.date_assigned))}
               unassignedResidents={residentsEnriched.filter((r) => !r.room_id)}
               availableRooms={roomsEnriched.filter((r) => r.isAvailable)}
@@ -1005,7 +1141,7 @@ export default function App() {
               month={paymentMonth}
               setMonth={setPaymentMonth}
               assignedResidents={residentsEnriched.filter((r) => r.room_id)}
-              payments={db.payments
+              payments={scopedPayments
                 .filter((p) => p.month_covered === paymentMonth)
                 .map((p) => {
                   const res = residentsEnriched.find((r) => r.resident_id === p.resident_id);
@@ -1015,7 +1151,7 @@ export default function App() {
               onDelete={deletePayment}
               onViewReceipt={setActiveReceipt}
               onExport={(balances) => exportCSV(
-                `payments-${paymentMonth}.csv`,
+                `chronobyte-payments-${paymentMonth}.csv`,
                 ['Resident', 'Room', 'Monthly Rate', 'Paid', 'Balance', 'Status'],
                 balances.map((b) => [b.name, b.room_number, b.monthly_rate, b.paid, b.balance, b.state])
               )}
@@ -1024,7 +1160,7 @@ export default function App() {
 
           {view === 'visitors' && (
             <VisitorsView
-              visitors={db.visitors
+              visitors={scopedVisitors
                 .filter((v) => !visitorInsideOnly || !v.exit_time)
                 .map((v) => {
                   const res = residentsEnriched.find((r) => r.resident_id === v.resident_id);
@@ -1040,7 +1176,7 @@ export default function App() {
 
           {view === 'maintenance' && (
             <MaintenanceView
-              requests={db.maintenance
+              requests={scopedMaintenance
                 .filter((m) => maintenanceFilter === 'all' || m.status === maintenanceFilter)
                 .map((m) => {
                   const res = residentsEnriched.find((r) => r.resident_id === m.resident_id);
@@ -1057,15 +1193,16 @@ export default function App() {
 
           {view === 'reservations' && (
             <ReservationsView
-              reservations={db.reservations
+              reservations={scopedReservations
                 .filter((r) => reservationFilter === 'all' || r.status === reservationFilter)
                 .map((r) => {
-                  const res = db.residents.find((x) => x.resident_id === r.resident_id);
+                  const res = scopedResidents.find((x) => x.resident_id === r.resident_id);
                   const rm = roomsEnriched.find((x) => x.room_id === r.room_id);
                   return {
                     ...r,
                     name: res?.name || 'Unknown',
                     contact: res?.contact || '',
+                    avatar: res?.avatar || '',
                     room_number: rm?.room_number || '?',
                     monthly_rate: rm?.monthly_rate || 0,
                     capacity: rm?.capacity || 0,

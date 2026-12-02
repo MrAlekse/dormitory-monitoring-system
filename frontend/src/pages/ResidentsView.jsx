@@ -1,19 +1,20 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import Icon from '../components/Icon';
-import { StatusPill } from '../components/UI';
+import { StatusPill, Avatar, AvatarPicker } from '../components/UI';
 
 export function ResidentsView({ residents, search, setSearch, filter, setFilter, editingResident, onEdit, onCancelEdit, onSave, onDelete, onExport }) {
-  const [form, setForm] = useState({ name: '', contact: '', address: '', emergency_contact: '' });
+  const [form, setForm] = useState({ name: '', contact: '', address: '', emergency_contact: '', avatar: '' });
   useEffect(() => {
     if (editingResident) {
       setForm({
         name: editingResident.name || '',
         contact: editingResident.contact || '',
         address: editingResident.address || '',
-        emergency_contact: editingResident.emergency_contact || ''
+        emergency_contact: editingResident.emergency_contact || '',
+        avatar: editingResident.avatar || ''
       });
     } else {
-      setForm({ name: '', contact: '', address: '', emergency_contact: '' });
+      setForm({ name: '', contact: '', address: '', emergency_contact: '', avatar: '' });
     }
   }, [editingResident]);
 
@@ -32,7 +33,7 @@ export function ResidentsView({ residents, search, setSearch, filter, setFilter,
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-ink-900 dark:text-white">Residents</h1>
-          <p className="mt-1 text-sm text-ink-600 dark:text-slate-300">Add, edit, search, or remove resident profiles. Students who register online appear here automatically.</p>
+          <p className="mt-1 text-sm text-ink-600 dark:text-slate-300">Add, edit, search, or remove resident profiles. Students who register under your university appear here with their profile picture.</p>
         </div>
         <button type="button" onClick={onExport} disabled={!residents.length} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold glass-panel hover:border-lagoon-500/40 disabled:opacity-40 transition">
           <Icon name="download" className="w-3.5 h-3.5" /> Export CSV
@@ -49,9 +50,15 @@ export function ResidentsView({ residents, search, setSearch, filter, setFilter,
             onSubmit={(e) => {
               e.preventDefault();
               onSave(form, editingResident?.resident_id || null);
-              if (!editingResident) setForm({ name: '', contact: '', address: '', emergency_contact: '' });
+              if (!editingResident) setForm({ name: '', contact: '', address: '', emergency_contact: '', avatar: '' });
             }}
           >
+            <AvatarPicker
+              value={form.avatar}
+              name={form.name || 'Resident'}
+              onChange={(avatar) => setForm((f) => ({ ...f, avatar }))}
+              label="Resident Photo (optional)"
+            />
             <div>
               <label className="block text-xs font-semibold text-ink-600 dark:text-slate-300 mb-1">Full name *</label>
               <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required placeholder="Full name" className="w-full px-3 py-2 rounded-xl bg-white/90 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-lagoon-500" />
@@ -110,8 +117,13 @@ export function ResidentsView({ residents, search, setSearch, filter, setFilter,
                   <tr key={r.resident_id} className="hover:bg-white/40 dark:hover:bg-slate-800/40 transition">
                     <td className="py-3 pr-3 tabular-nums text-xs text-ink-400">#{r.resident_id}</td>
                     <td className="py-3 px-3">
-                      <div className="font-semibold text-ink-900 dark:text-white">{r.name}</div>
-                      <div className="text-xs text-ink-400">{r.address || 'No address'}{r.username ? ` · @${r.username}` : ''}</div>
+                      <div className="flex items-center gap-2.5">
+                        <Avatar src={r.avatar} name={r.name} size="sm" />
+                        <div className="min-w-0">
+                          <div className="font-semibold text-ink-900 dark:text-white truncate">{r.name}</div>
+                          <div className="text-xs text-ink-400 truncate">{r.address || 'No address'}{r.username ? ` · @${r.username}` : ''}</div>
+                        </div>
+                      </div>
                     </td>
                     <td className="py-3 px-3">
                       <div className="tabular-nums text-xs font-medium">{r.contact}</div>

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { peso } from '../utils/helpers';
-import { StatusPill } from '../components/UI';
+import { StatusPill, Avatar } from '../components/UI';
 
 export function ReservationsView({ reservations, filter, setFilter, onReview }) {
   const [remarksMap, setRemarksMap] = useState({});
@@ -38,8 +38,13 @@ export function ReservationsView({ reservations, filter, setFilter, onReview }) 
                 <tr key={r.reservation_id}>
                   <td className="py-3 pr-3 text-xs text-ink-400 tabular-nums">#{r.reservation_id}</td>
                   <td className="py-3 px-3">
-                    <div className="font-semibold text-ink-900 dark:text-white">{r.name}</div>
-                    <div className="text-xs text-ink-400">{r.contact}</div>
+                    <div className="flex items-center gap-2.5">
+                      <Avatar src={r.avatar} name={r.name} size="sm" />
+                      <div>
+                        <div className="font-semibold text-ink-900 dark:text-white">{r.name}</div>
+                        <div className="text-xs text-ink-400">{r.contact}</div>
+                      </div>
+                    </div>
                   </td>
                   <td className="py-3 px-3">
                     <div className="font-semibold">Room {r.room_number}</div>

@@ -1,4 +1,4 @@
-"""Dormitory Monitoring System v2 — Flask + SQLite API Backend.
+"""CHRONOBYTE — Dormitory Monitoring System (Flask + SQLite API Backend).
 Serves the built Vite frontend (frontend/dist) in production and provides JSON API routes.
 Run: python backend/app.py
 """
@@ -6,7 +6,7 @@ import os
 from datetime import date
 from pathlib import Path
 from flask import Flask, jsonify, request, send_from_directory
-from db import Database
+from db import Database, UNIVERSITIES
 
 BASE = Path(__file__).resolve().parent
 DIST_DIR = BASE.parent / "frontend" / "dist"
@@ -19,21 +19,24 @@ db.setup()
 
 @app.route("/api/health")
 def api_health():
-    return jsonify({"status": "ok"})
+    return jsonify({"status": "ok", "system": "CHRONOBYTE"})
 
 
 @app.route("/api/state")
 def api_state():
     month = request.args.get("month") or date.today().strftime("%Y-%m")
+    university = request.args.get("university") or None
     return jsonify({
-        "summary": db.get_summary(month),
-        "rooms": db.get_rooms(),
-        "residents": db.get_residents(),
-        "assignments": db.get_assignments(),
-        "payments": db.get_payments(month),
-        "visitors": db.get_visitors(),
-        "maintenance": db.get_maintenance(),
-        "reservations": db.get_reservations()
+        "system": "CHRONOBYTE",
+        "universities": UNIVERSITIES,
+        "summary": db.get_summary(month, university=university),
+        "rooms": db.get_rooms(university=university),
+        "residents": db.get_residents(university=university),
+        "assignments": db.get_assignments(university=university),
+        "payments": db.get_payments(month, university=university),
+        "visitors": db.get_visitors(university=university),
+        "maintenance": db.get_maintenance(university=university),
+        "reservations": db.get_reservations(university=university),
     })
 
 
